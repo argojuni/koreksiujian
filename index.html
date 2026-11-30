@@ -127,19 +127,27 @@ $("#cam").onclick=async()=>{if(lv){stopCam();return}
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false})}
  catch(e){$("#cs").textContent="Kamera tidak bisa diakses di sini (izin ditolak atau diblokir). Gunakan tombol pilih berkas di atas; di HP tombol itu membuka kamera.";return}
  vid.srcObject=stream;await vid.play();lv=true;stab=0;lastS="";$("#frz").classList.remove("hide");$("#cam").textContent="Matikan kamera";$("#cs").textContent="Sejajarkan kotak JAWABAN dengan bingkai biru…";loop()};
-function loop(){if(!lv)return;
+const an=document.createElement("canvas");let lastT=0;
+function loop(t){if(!lv)return;requestAnimationFrame(loop);
+ if(!vid.videoWidth)return;const w=Math.min(1000,vid.videoWidth),h=Math.round(vid.videoHeight*w/vid.videoWidth);
+ if(an.width!==w||an.height!==h){an.width=w;an.height=h;cv.width=w;cv.height=h}
+ src=an;const c=an.getContext("2d",{willReadFrequently:true});c.drawImage(vid,0,0,w,h);
+ if(t-lastT>250){lastT=t;sd=c.getImageData(0,0,w,h).data;grade();const k=ans.join("");stab=k===lastS?stab+1:0;lastS=k;
+  $("#cs").textContent=stab>=4?"\u2714 Bacaan stabil. Tekan Ambil & bekukan untuk memeriksa soal bertanda kuning.":"Membaca\u2026 tahan LJK agar diam."}
+ else draw()}
+function oldLoop(){if(!lv)return;
  if(vid.videoWidth){const s=Math.min(1,1400/vid.videoWidth),w=Math.round(vid.videoWidth*s),h=Math.round(vid.videoHeight*s);if(!src)src=document.createElement("canvas");
   if(src.width!==w||src.height!==h){src.width=w;src.height=h;cv.width=w;cv.height=h}
   const c=src.getContext("2d");c.drawImage(vid,0,0,w,h);sd=c.getImageData(0,0,w,h).data;grade();
   const k=ans.join("");stab=k===lastS?stab+1:0;lastS=k;
   $("#cs").textContent=stab>=4?"✔ Bacaan stabil. Tekan “Ambil & bekukan” untuk memeriksa soal bertanda kuning.":"Membaca… tahan LJK agar diam."}
  setTimeout(loop,300)}
-$("#frz").onclick=()=>{stopCam();$("#cs").textContent="Gambar dibekukan. Periksa kotak kuning dan koreksi bila perlu."};
+$("#frz").onclick=()=>{if(an.width){const c=an.getContext("2d",{willReadFrequently:true});c.drawImage(vid,0,0,an.width,an.height);sd=c.getImageData(0,0,an.width,an.height).data;src=an}stopCam();grade();$("#cs").textContent="Gambar dibekukan. Periksa kotak kuning dan koreksi bila perlu."};
 function score(){let b=0,s=0,k=0,kd=0;for(let q=0;q<S.n;q++){const K=S.key[q];if(!K)continue;kd++;const a=ans[q];if(a===K)b++;else if(a==="-")k++;else s++}
  const mp=kd*S.pb,tot=b*S.pb+s*S.ps+k*S.pk;return{b,s,k,kd,nl:mp>0?Math.max(0,Math.min(S.mx,tot/mp*S.mx)):0}}
 const fmt=v=>String(Number(v.toFixed(2)));
 
-function render(){draw();const g=$("#rg");g.innerHTML="";if(!ans.length)return;const sc=score();
+let lastR="";function render(){draw();if(lv){const k=ans.join("");if(k===lastR)return;lastR=k}const g=$("#rg");g.innerHTML="";if(!ans.length)return;const sc=score();
  $("#nl").textContent=fmt(sc.nl);
  $("#st").innerHTML=`<span style="color:var(--ok)">Benar: ${sc.b}</span><span style="color:var(--no)">Salah: ${sc.s}</span><span>Kosong: ${sc.k}</span><br><span class="mu">${sc.kd<S.n?"⚠ "+(S.n-sc.kd)+" soal belum punya kunci":S.n+" soal"}</span>`;
  for(let q=0;q<S.n;q++){const d=document.createElement("div"),K=S.key[q],a=ans[q];
